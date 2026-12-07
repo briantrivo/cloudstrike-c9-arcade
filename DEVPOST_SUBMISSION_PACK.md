@@ -5,6 +5,7 @@
 - **Project Name:** `CloudStrike Arcade`
 - **Elevator Pitch (<= 60 chars):** `45s cyber-reflex Cloud9 booth mini-game & kiosk leaderboard`
 - **Live Playable Booth Demo:** https://briantrivo.github.io/cloudstrike-c9-arcade/
+- **Public Video Demo (YouTube):** https://youtu.be/2BMtvsXfIaA
 - **GitHub Repository:** https://github.com/briantrivo/cloudstrike-c9-arcade
 - **Built With:** `python`, `jetbrains`, `pycharm`, `html5`, `canvas`, `webaudio`, `javascript`
 - **Media:**
