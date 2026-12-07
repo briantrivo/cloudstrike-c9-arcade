@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudStrike Arcade — Cloud9 Event Booth Mini-Game</title>
+  <style>
+    :root { --bg:#050b16; --panel:#0b1529; --line:#1b3358; --c9:#00a8ff; --cyan:#22d3ee; --mint:#34d399; --amber:#f59e0b; --red:#f43f5e; --text:#e2e8f0; --muted:#94a3b8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:radial-gradient(circle at top,#0c2244 0%,var(--bg) 62%); color:var(--text); line-height:1.45; }
+    .wrap { max-width:1160px; margin:0 auto; padding:20px 18px 48px; }
+    .badge { display:inline-block; padding:4px 12px; border-radius:999px; font-size:12px; font-weight:700; background:rgba(0,168,255,.16); color:var(--c9); border:1px solid rgba(0,168,255,.45); }
+    h1 { margin:8px 0 4px; font-size:28px; letter-spacing:-0.02em; }
+    .sub { color:var(--muted); margin:0 0 14px; font-size:14px; }
+    .hud { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; margin-bottom:14px; }
+    .hud div { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+    .hud span { display:block; font-size:11px; text-transform:uppercase; color:var(--muted); }
+    .hud strong { font-size:20px; color:var(--cyan); }
+    .layout { display:grid; grid-template-columns:1.5fr 1fr; gap:16px; }
+    @media (max-width:900px) { .layout { grid-template-columns:1fr; } }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+    .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:12px; }
+    .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    select, input { background:#060e1c; border:1px solid var(--line); border-radius:8px; color:var(--text); padding:7px 10px; font:inherit; font-size:13px; }
+    button { background:linear-gradient(135deg,#0284c7,#00a8ff); color:#fff; border:0; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; font-size:13px; }
+    button.sec { background:#13233e; border:1px solid var(--line); }
+    .stage-wrap { position:relative; border-radius:12px; overflow:hidden; border:1px solid var(--line); background:#040914; }
+    canvas { display:block; width:100%; height:440px; cursor:crosshair; }
+    .overlay { position:absolute; inset:0; background:rgba(4,9,20,0.84); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; }
+    .overlay.hidden { display:none; }
+    .overlay h2 { margin:0 0 8px; font-size:26px; color:var(--c9); }
+    .overlay p { max-width:460px; color:var(--muted); margin:0 0 16px; font-size:14px; }
+    .legend { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:12px; color:var(--muted); }
+    .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+    th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-size:11px; text-transform:uppercase; }
+    .submit-box { display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="badge">Cloud9 x JetBrains Hackathon · Category 3: Event Booth Mini-Game (100% Original IP)</span>
+    <h1>CloudStrike Arcade — 45s Cyber-Reflex Kiosk</h1>
+    <p class="sub">Pick-up-and-play Cloud9 booth arcade challenge. Click Sky Cores (+100), shrinking Precision Rings (+200), Overdrive Orbs (+300), and dodge red Glitch Drones (-150 &amp; streak reset)!</p>
+
+    <div class="hud">
+      <div><span>Timer</span><strong id="hudTime">45.0s</strong></div>
+      <div><span>Score</span><strong id="hudScore">0</strong></div>
+      <div><span>Combo Streak</span><strong id="hudStreak">0 (1x)</strong></div>
+      <div><span>Accuracy</span><strong id="hudAcc">100.0%</strong></div>
+      <div><span>Avg Reaction</span><strong id="hudReact">0 ms</strong></div>
+    </div>
+
+    <div class="layout">
+      <section class="card">
+        <div class="bar">
+          <div class="controls">
+            <select id="diffSel" aria-label="Difficulty">
+              <option value="casual">Casual Fan (1.0x)</option>
+              <option value="pro" selected>Pro Reflex (1.25x)</option>
+              <option value="overdrive">Overdrive Kiosk (1.5x)</option>
+            </select>
+            <button id="startBtn">Play / Restart (Space)</button>
+            <button id="sfxBtn" class="sec">SFX: ON</button>
+          </div>
+          <small id="rankLive" style="color:var(--mint);font-weight:700;">READY AT BOOTH</small>
+        </div>
+
+        <div class="stage-wrap">
+          <canvas id="stage" width="760" height="440"></canvas>
+          <div id="overlay" class="overlay">
+            <h2 id="ovTitle">CLOUDSTRIKE ARCADE</h2>
+            <p id="ovSub">45-second GDC booth reflex sprint. Hit pulsing blue Sky Cores &amp; Precision Rings to climb up to 4x Combo — avoid red Glitch Drones!</p>
+            <button id="ovPlayBtn">START 45s BOOTH RUN</button>
+          </div>
+        </div>
+
+        <div class="legend">
+          <span><i class="dot" style="background:#00a8ff"></i>Sky Core (+100)</span>
+          <span><i class="dot" style="background:#22d3ee"></i>Precision Ring (+200)</span>
+          <span><i class="dot" style="background:#f59e0b"></i>Overdrive Orb (+300)</span>
+          <span><i class="dot" style="background:#f43f5e"></i>Glitch Drone (-150 &amp; Reset)</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 style="margin:0 0 8px;font-size:17px;color:var(--c9);">Booth Kiosk Leaderboard</h2>
+        <p style="margin:0;font-size:12px;color:var(--muted);">Finish a 45s run (or submit current run) to claim your rank card (`CLOUD ROOKIE` -> `CLOUD9 SKY ACE` -> `STRATOSPHERE LEGEND`).</p>
+        <div class="submit-box">
+          <input id="tagInput" maxlength="14" placeholder="BOOTH TAG (e.g. C9_BRIAN)" value="C9_GUEST" />
+          <button id="saveScoreBtn">Save Score</button>
+        </div>
+        <p id="saveMsg" style="font-size:12px;color:var(--mint);margin:6px 0 0;"></p>
+        <table>
+          <thead><tr><th>#</th><th>Player</th><th>Score</th><th>Acc</th><th>Rank</th></tr></thead>
+          <tbody id="lbBody"></tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const DIFF = {
+      casual: { spawnMs: 880, speed: 0.72, mult: 1.0, lifeMs: 2400 },
+      pro: { spawnMs: 600, speed: 1.12, mult: 1.25, lifeMs: 1850 },
+      overdrive: { spawnMs: 420, speed: 1.48, mult: 1.5, lifeMs: 1450 },
+    };
+    const SEEDS = [
+      { tag: "C9_BLABER", score: 15400, accuracy_pct: 88.5, rank: "STRATOSPHERE LEGEND" },
+      { tag: "C9_OXY", score: 14650, accuracy_pct: 86.0, rank: "STRATOSPHERE LEGEND" },
+      { tag: "JETBRAINS", score: 11200, accuracy_pct: 81.2, rank: "CLOUD9 SKY ACE" },
+      { tag: "GDC_VISITOR", score: 7400, accuracy_pct: 74.0, rank: "BLUE THUNDER" },
+    ];
+
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const overlay = document.getElementById("overlay");
+    let running = false, score = 0, streak = 0, hits = 0, misses = 0, glitches = 0;
+    let timeLeft = 45.0, targets = [], particles = [], reactions = [], sfxOn = true;
+    let lastTs = 0, spawnAccum = 0, audioCtx = null;
+
+    function tone(freq, dur = 0.08, type = "sine") {
+      if (!sfxOn) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+
+    function multFor(s) { return s >= 20 ? 4 : s >= 12 ? 3 : s >= 5 ? 2 : 1; }
+    function rankFor(sc, acc) {
+      if (sc >= 14000 && acc >= 80) return "STRATOSPHERE LEGEND";
+      if (sc >= 8500 && acc >= 70) return "CLOUD9 SKY ACE";
+      if (sc >= 4000) return "BLUE THUNDER";
+      return "CLOUD ROOKIE";
+    }
+
+    function updateHud() {
+      const att = Math.max(1, hits + misses + glitches);
+      const acc = (hits / att) * 100;
+      const avg = reactions.length ? Math.round(reactions.reduce((a, b) => a + b, 0) / reactions.length) : 0;
+      document.getElementById("hudTime").textContent = `${timeLeft.toFixed(1)}s`;
+      document.getElementById("hudScore").textContent = String(score);
+      document.getElementById("hudStreak").textContent = `${streak} (${multFor(streak)}x)`;
+      document.getElementById("hudAcc").textContent = `${acc.toFixed(1)}%`;
+      document.getElementById("hudReact").textContent = `${avg} ms`;
+      document.getElementById("rankLive").textContent = rankFor(score, acc);
+    }
+
+    function spawnTarget(now) {
+      const d = DIFF[document.getElementById("diffSel").value];
+      const r = Math.random();
+      let kind = "sky_core", base = 100, rad = 28, color = "#00a8ff";
+      if (r > 0.84) { kind = "glitch_drone"; base = -150; rad = 23; color = "#f43f5e"; }
+      else if (r > 0.68) { kind = "overdrive_orb"; base = 300; rad = 18; color = "#f59e0b"; }
+      else if (r > 0.42) { kind = "precision_ring"; base = 200; rad = 22; color = "#22d3ee"; }
+      const pad = 44;
+      targets.push({
+        kind, base, rad, color, born: now, life: d.lifeMs,
+        x: pad + Math.random() * (canvas.width - pad * 2),
+        y: pad + Math.random() * (canvas.height - pad * 2),
+        vx: (Math.random() - 0.5) * 120 * d.speed,
+        vy: (Math.random() - 0.5) * 90 * d.speed,
+      });
+    }
+
+    function startRun() {
+      running = true; score = 0; streak = 0; hits = 0; misses = 0; glitches = 0;
+      timeLeft = 45.0; targets = []; particles = []; reactions = []; spawnAccum = 400;
+      overlay.classList.add("hidden");
+      lastTs = performance.now();
+      updateHud();
+      tone(520, 0.1, "triangle");
+      requestAnimationFrame(loop);
+    }
+
+    function endRun() {
+      running = false;
+      const att = Math.max(1, hits + misses + glitches);
+      const acc = ((hits / att) * 100).toFixed(1);
+      const rk = rankFor(score, Number(acc));
+      document.getElementById("ovTitle").textContent = `FINAL: ${score} PTS (${rk})`;
+      document.getElementById("ovSub").textContent = `${hits} hits · ${acc}% accuracy · Enter your Booth Tag on the right to save!`;
+      overlay.classList.remove("hidden");
+      tone(340, 0.22, "sawtooth");
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      if (running) {
+        timeLeft = Math.max(0, timeLeft - dt);
+        spawnAccum += dt * 1000;
+        const d = DIFF[document.getElementById("diffSel").value];
+        if (spawnAccum >= d.spawnMs) { spawnAccum = 0; spawnTarget(now); }
+        targets = targets.filter((t) => {
+          t.x += t.vx * dt; t.y += t.vy * dt;
+          if (t.x < t.rad || t.x > canvas.width - t.rad) t.vx *= -1;
+          if (t.y < t.rad || t.y > canvas.height - t.rad) t.vy *= -1;
+          return now - t.born < t.life;
+        });
+        if (timeLeft <= 0) { updateHud(); endRun(); return; }
+        updateHud();
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "#10213d"; ctx.lineWidth = 1;
+      for (let gx = 0; gx < canvas.width; gx += 48) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, canvas.height); ctx.stroke(); }
+      for (let gy = 0; gy < canvas.height; gy += 48) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(canvas.width, gy); ctx.stroke(); }
+
+      for (const t of targets) {
+        const age = Math.min(1, (now - t.born) / t.life);
+        const r = t.kind === "precision_ring" ? Math.max(9, t.rad * (1 - 0.55 * age)) : t.rad;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = t.color + "33"; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = t.color; ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
+        ctx.fillText(t.kind === "glitch_drone" ? "X" : `+${t.base}`, t.x, t.y + 4);
+        ctx.restore();
+      }
+
+      particles = particles.filter((p) => (p.life -= dt) > 0);
+      for (const p of particles) {
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 4, 4);
+      }
+      if (running) requestAnimationFrame(loop);
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (!running) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const my = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      const now = performance.now();
+      let hitIdx = -1;
+      for (let i = targets.length - 1; i >= 0; i--) {
+        const t = targets[i];
+        if (Math.hypot(mx - t.x, my - t.y) <= t.rad + 6) { hitIdx = i; break; }
+      }
+      if (hitIdx >= 0) {
+        const t = targets.splice(hitIdx, 1)[0];
+        if (t.kind === "glitch_drone") {
+          glitches += 1; streak = 0; score = Math.max(0, score - 150); tone(160, 0.14, "square");
+        } else {
+          hits += 1; streak += 1;
+          const mult = multFor(streak) * DIFF[document.getElementById("diffSel").value].mult;
+          score += Math.round(t.base * mult);
+          reactions.push(Math.round(now - t.born));
+          tone(540 + Math.min(400, streak * 25), 0.07, "triangle");
+        }
+        for (let k = 0; k < 10; k++) particles.push({ x: mx, y: my, vx: (Math.random() - 0.5) * 180, vy: (Math.random() - 0.5) * 180, life: 0.35, c: t.color });
+      } else {
+        misses += 1; streak = 0; tone(220, 0.05, "sine");
+      }
+      updateHud();
+    });
+
+    async function loadLeaderboard() {
+      try {
+        const r = await fetch("/api/leaderboard");
+        if (r.ok) { const j = await r.json(); renderBoard(j.standings); return; }
+      } catch {}
+      const local = JSON.parse(localStorage.getItem("cloudstrike_lb") || "null") || SEEDS;
+      renderBoard(local);
+    }
+
+    function renderBoard(rows) {
+      const sorted = [...rows].sort((a, b) => b.score - a.score).slice(0, 8);
+      document.getElementById("lbBody").innerHTML = sorted
+        .map((r, i) => `<tr><td>${i + 1}</td><td><strong>${r.tag}</strong></td><td>${r.score}</td><td>${r.accuracy_pct}%</td><td>${r.rank}</td></tr>`)
+        .join("");
+    }
+
+    document.getElementById("saveScoreBtn").onclick = async () => {
+      const tag = (document.getElementById("tagInput").value || "C9_GUEST").toUpperCase().replace(/[^A-Z0-9_]/g, "").slice(0, 14) || "C9_GUEST";
+      const att = Math.max(1, hits + misses + glitches);
+      const acc = Number(((hits / att) * 100).toFixed(1));
+      const avg = reactions.length ? Math.round(reactions.reduce((a, b) => a + b, 0) / reactions.length) : 320;
+      const diff = document.getElementById("diffSel").value;
+      try {
+        const r = await fetch("/api/score/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tag, score, accuracy_pct: acc, avg_reaction_ms: avg, difficulty: diff }),
+        });
+        if (r.ok) {
+          const j = await r.json();
+          renderBoard(j.standings);
+          document.getElementById("saveMsg").textContent = `Saved ${j.entry.tag} (${j.entry.score} pts) to kiosk API!`;
+          return;
+        }
+      } catch {}
+      const list = JSON.parse(localStorage.getItem("cloudstrike_lb") || "null") || [...SEEDS];
+      list.push({ tag, score, accuracy_pct: acc, rank: rankFor(score, acc) });
+      localStorage.setItem("cloudstrike_lb", JSON.stringify(list));
+      renderBoard(list);
+      document.getElementById("saveMsg").textContent = `Saved ${tag} (${score} pts) locally!`;
+    };
+
+    document.getElementById("startBtn").onclick = startRun;
+    document.getElementById("ovPlayBtn").onclick = startRun;
+    document.getElementById("sfxBtn").onclick = () => { sfxOn = !sfxOn; document.getElementById("sfxBtn").textContent = `SFX: ${sfxOn ? "ON" : "OFF"}`; };
+    window.addEventListener("keydown", (e) => { if (e.code === "Space" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); startRun(); } });
+    loadLeaderboard();
+  </script>
+</body>
+</html>

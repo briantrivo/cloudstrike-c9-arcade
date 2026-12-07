@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+inspection_report/
+data/
+.env
+.vscode/
+.idea/
